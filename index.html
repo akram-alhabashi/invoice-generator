@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مولّد الفواتير وعروض الأسعار PDF</title>
+  <meta name="description" content="أداة سريعة لإنشاء وطباعة الفواتير وعروض الأسعار الاحترافية بصيغة PDF مع حفظ محلي ونسخ احتياطي." />
+
+  <!-- تُملأ og:url و og:image بالروابط الفعلية بعد النشر على Vercel -->
+  <meta property="og:title" content="مولّد الفواتير وعروض الأسعار PDF" />
+  <meta property="og:description" content="أنشئ واطبع فواتيرك وعروض أسعارك في ثوانٍ من الجوال أو الكمبيوتر." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="ar_YE" />
+  <meta property="og:url" content="" />
+  <meta property="og:image" content="" />
+
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="app-header no-print">
+    <div class="container header-row">
+      <div>
+        <h1 id="app-title">مولّد الفواتير وعروض الأسعار</h1>
+        <p id="app-subtitle" class="subtitle">أنشئ فاتورة احترافية واطبعها كملف PDF في ثوانٍ</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-print" class="btn btn-primary">طباعة / حفظ PDF</button>
+        <button type="button" id="btn-export-json" class="btn btn-secondary">نسخة احتياطية</button>
+        <label class="btn btn-secondary file-label">
+          استيراد نسخة
+          <input type="file" id="input-import-json" accept=".json" class="sr-only" />
+        </label>
+        <button type="button" id="btn-reset" class="btn btn-danger">فاتورة جديدة</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container workspace">
+    <!-- لوحة الإدخال (تختفي عند الطباعة) -->
+    <section class="panel form-panel no-print" aria-label="بيانات الفاتورة">
+      <h2>بيانات المستند والعميل</h2>
+
+      <div class="form-grid">
+        <label class="field">
+          <span>نوع المستند</span>
+          <select id="doc-type">
+            <option value="فاتورة مبيعات">فاتورة مبيعات</option>
+            <option value="عرض سعر">عرض سعر</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>رقم المستند</span>
+          <input type="text" id="doc-number" placeholder="INV-1001" />
+        </label>
+
+        <label class="field">
+          <span>التاريخ</span>
+          <input type="date" id="doc-date" />
+        </label>
+
+        <label class="field">
+          <span>العملة</span>
+          <select id="doc-currency">
+            <option value="ر.ي">ريال يمني (ر.ي)</option>
+            <option value="ر.س">ريال سعودي (ر.س)</option>
+            <option value="$">دولار أمريكي ($)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>اسم العميل / الجهة</span>
+          <input type="text" id="client-name" placeholder="مثال: مؤسسة النور للتجارة" />
+        </label>
+
+        <label class="field">
+          <span>هاتف العميل</span>
+          <input type="tel" id="client-phone" placeholder="777XXXXXX" />
+        </label>
+      </div>
+
+      <h3 class="section-title">إضافة بند جديد</h3>
+      <form id="item-form" class="item-form">
+        <input type="text" id="item-name" aria-label="اسم الصنف أو الخدمة" placeholder="اسم الصنف أو الخدمة" required />
+        <input type="number" id="item-qty" aria-label="الكمية" placeholder="الكمية" min="1" step="1" value="1" required />
+        <input type="number" id="item-price" aria-label="سعر الوحدة" placeholder="سعر الوحدة" min="0" step="0.01" required />
+        <button type="submit" class="btn btn-primary">إضافة البند</button>
+      </form>
+
+      <div class="form-grid extra-fields">
+        <label class="field">
+          <span>الخصم (%)</span>
+          <input type="number" id="doc-discount" min="0" max="100" step="0.5" value="0" />
+        </label>
+
+        <label class="field">
+          <span>ملاحظات / شروط الدفع</span>
+          <input type="text" id="doc-notes" placeholder="مثال: العرض سارٍ لمدة 7 أيام من تاريخه" />
+        </label>
+      </div>
+    </section>
+
+    <!-- ورقة المعاينة والطباعة -->
+    <section class="invoice-sheet" id="invoice-sheet" aria-label="معاينة الفاتورة">
+      <div class="sheet-header">
+        <div class="business-info">
+          <h2 id="biz-name">اسم النشاط التجاري</h2>
+          <p id="biz-tagline"></p>
+          <p id="biz-contact"></p>
+        </div>
+        <div class="doc-meta">
+          <span class="doc-badge" id="preview-type">فاتورة مبيعات</span>
+          <p><strong>الرقم:</strong> <span id="preview-number">INV-1001</span></p>
+          <p><strong>التاريخ:</strong> <span id="preview-date">—</span></p>
+        </div>
+      </div>
+
+      <div class="client-box">
+        <p><strong>العميل:</strong> <span id="preview-client-name">عميل نقدي</span></p>
+        <p><strong>الهاتف:</strong> <span id="preview-client-phone">—</span></p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="items-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>الصنف / الخدمة</th>
+              <th>الكمية</th>
+              <th>السعر</th>
+              <th>الإجمالي</th>
+              <th class="no-print">حذف</th>
+            </tr>
+          </thead>
+          <tbody id="items-tbody">
+            <tr class="empty-row no-print">
+              <td colspan="6">لم تتم إضافة بنود بعد. أضف أول بند من النموذج أعلاه.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="totals-box">
+        <div class="total-row">
+          <span>المجموع الفرعي:</span>
+          <strong id="preview-subtotal">0</strong>
+        </div>
+        <div class="total-row">
+          <span>الخصم (<span id="preview-discount-rate">0</span>%):</span>
+          <strong id="preview-discount-amount">0</strong>
+        </div>
+        <div class="total-row grand-total">
+          <span>الإجمالي النهائي:</span>
+          <strong id="preview-grand-total">0</strong>
+        </div>
+      </div>
+
+      <div class="notes-box" id="preview-notes-wrap">
+        <strong>ملاحظات:</strong>
+        <p id="preview-notes">—</p>
+      </div>
+
+      <footer class="sheet-footer">
+        <small id="sheet-footer-text">شكراً لتعاملكم معنا</small>
+      </footer>
+    </section>
+  </main>
+
+  <footer class="app-footer no-print">
+    <div class="container">
+      <small id="footer-text">© Akram Anwar Al-Habashi</small>
+    </div>
+  </footer>
+</body>
+</html>
